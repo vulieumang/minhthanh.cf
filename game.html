@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Loop: Hot Wheels Edition (Full Track)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: 'Orbitron', sans-serif;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .glass-panel {
+            background: rgba(20, 20, 35, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            border-radius: 12px;
+            pointer-events: auto;
+        }
+
+        .neon-text {
+            color: #fff;
+            text-shadow: 0 0 5px #0ff, 0 0 10px #0ff, 0 0 20px #0ff;
+        }
+
+        .neon-text-red {
+            color: #fff;
+            text-shadow: 0 0 5px #f00, 0 0 10px #f00, 0 0 20px #f00;
+        }
+
+        .neon-text-orange {
+            color: #ffaa00;
+            text-shadow: 0 0 5px #ff6600, 0 0 15px #ff4400;
+        }
+
+        #startScreen,
+        #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            pointer-events: auto;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #ff4400, #ff8800);
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            margin-top: 20px;
+            clip-path: polygon(10% 0, 100% 0, 100% 80%, 90% 100%, 0 100%, 0 20%);
+            transition: all 0.2s;
+            box-shadow: 0 0 15px #ff4400;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px #ff8800;
+        }
+
+        /* Mobile Controls */
+        #mobileControls {
+            display: none;
+            /* Shown via JS on touch devices */
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            height: 150px;
+            pointer-events: none;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-sizing: border-box;
+        }
+
+        .touch-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            backdrop-filter: blur(4px);
+        }
+
+        .touch-btn:active {
+            background: rgba(0, 255, 255, 0.3);
+            border-color: #0ff;
+        }
+
+        .bar-container {
+            width: 200px;
+            height: 20px;
+            background: #333;
+            transform: skewX(-20deg);
+            border: 2px solid #555;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00ffff, #0088ff);
+            box-shadow: 0 0 10px #00ffff;
+            transition: width 0.1s;
+        }
+
+        .lap-counter {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            text-align: right;
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="ui-layer" style="display:none;">
+        <div class="p-6 w-full flex justify-between items-start">
+            <!-- Speed & Boost -->
+            <div class="glass-panel p-4 flex flex-col gap-2">
+                <div class="flex items-end gap-2">
+                    <span id="speedDisplay" class="text-4xl font-bold neon-text">0</span>
+                    <span class="text-sm text-gray-400 mb-2">MPH</span>
+                </div>
+                <div class="text-xs text-cyan-300 uppercase tracking-widest">Nitro Charge</div>
+                <div class="bar-container">
+                    <div id="boostBar" class="bar-fill"></div>
+                </div>
+            </div>
+
+            <!-- Time & Laps -->
+            <div class="glass-panel p-4 text-right">
+                <div class="text-xs text-orange-400 uppercase tracking-widest">Time</div>
+                <div id="timeDisplay" class="text-2xl font-bold text-white mb-2">00:00.00</div>
+                <div class="text-xs text-green-400 uppercase tracking-widest">Lap</div>
+                <div id="lapDisplay" class="text-2xl font-bold text-white">1/3</div>
+            </div>
+        </div>
+
+        <!-- Center Notification -->
+        <div id="notification"
+            class="absolute top-1/3 left-0 w-full text-center neon-text-orange text-4xl font-black opacity-0 transition-opacity duration-500 transform scale-150"
+            style="pointer-events: none;">
+            DRIFT!
+        </div>
+
+        <!-- Mobile Controls -->
+        <div id="mobileControls">
+            <div class="flex gap-4 self-end">
+                <div id="btnLeft" class="touch-btn">◄</div>
+                <div id="btnRight" class="touch-btn">►</div>
+            </div>
+            <div class="flex gap-4 self-end">
+                <div id="btnBrake" class="touch-btn" style="border-color: #ff4444;">▼</div>
+                <div id="btnGas" class="touch-btn" style="border-color: #44ff44;">▲</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="startScreen">
+        <h1 class="text-5xl md:text-8xl font-black neon-text-orange mb-4 italic text-center"
+            style="transform: skewX(-10deg);">NEON LOOP</h1>
+        <h2 class="text-xl md:text-2xl text-cyan-300 tracking-[0.5em] mb-8 text-center">FULL TRACK EDITION</h2>
+        <div class="glass-panel p-6 max-w-md text-center text-gray-300 mb-8">
+            <p class="mb-2">Dùng <strong class="text-white">Phím Mũi Tên</strong> để lái.</p>
+            <p class="mb-2">Giữ <strong class="text-white">Space</strong> hoặc cua gấp để <span
+                    class="text-cyan-400">Drift</span>.</p>
+            <p>Tìm <span class="text-green-400">MŨI TÊN XANH</span> để tăng tốc!</p>
+            <p class="text-sm italic mt-4 text-gray-400">*Toàn bộ đường đua nằm gọn trong 1 màn hình*</p>
+        </div>
+        <button class="btn" onclick="game.init()">BẮT ĐẦU ĐUA</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" style="display:none;">
+        <h1 id="endTitle" class="text-6xl font-black neon-text mb-4">HOÀN THÀNH!</h1>
+        <div class="glass-panel p-8 text-center min-w-[300px]">
+            <div class="mb-4">
+                <div class="text-gray-400 uppercase text-xs">Tổng Thời Gian</div>
+                <div id="finalTime" class="text-4xl font-bold text-white">00:00.00</div>
+            </div>
+            <div class="mb-6">
+                <div class="text-gray-400 uppercase text-xs">Vòng Tốt Nhất</div>
+                <div id="bestLap" class="text-2xl font-bold text-orange-400">--:--</div>
+            </div>
+            <button class="btn" onclick="location.reload()">ĐUA LẠI</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * AUDIO ENGINE
+         */
+        class AudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.engineOsc = null;
+                this.engineGain = null;
+                this.initialized = false;
+                this.nextNoteTime = 0;
+                this.beatCount = 0;
+                this.bassLine = [36, 36, 38, 38, 29, 29, 31, 33];
+                this.arp = [60, 63, 67, 72];
+            }
+
+            init() {
+                if (this.initialized) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0.3;
+                this.masterGain.connect(this.ctx.destination);
+
+                this.engineOsc = this.ctx.createOscillator();
+                this.engineOsc.type = 'sawtooth';
+                this.engineGain = this.ctx.createGain();
+                this.engineGain.gain.value = 0;
+                this.engineFilter = this.ctx.createBiquadFilter();
+                this.engineFilter.type = 'lowpass';
+                this.engineFilter.frequency.value = 400;
+
+                this.engineOsc.connect(this.engineFilter);
+                this.engineFilter.connect(this.engineGain);
+                this.engineGain.connect(this.masterGain);
+                this.engineOsc.start();
+
+                this.initialized = true;
+                this.scheduler();
+            }
+
+            updateEngine(rpm) {
+                if (!this.initialized) return;
+                const freq = 60 + (rpm * 150);
+                this.engineOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.1);
+                this.engineGain.gain.setTargetAtTime(0.1 + (rpm * 0.1), this.ctx.currentTime, 0.1);
+                this.engineFilter.frequency.setTargetAtTime(200 + (rpm * 800), this.ctx.currentTime, 0.1);
+            }
+
+            playScreech() {
+                if (!this.initialized) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.3);
+                const lfo = this.ctx.createOscillator();
+                lfo.frequency.value = 50;
+                lfo.connect(gain.gain);
+                gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+                lfo.start();
+                lfo.stop(this.ctx.currentTime + 0.3);
+            }
+
+            playBoost() {
+                if (!this.initialized) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 1.0);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 1.0);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 1.0);
+            }
+
+            playJump() {
+                if (!this.initialized) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(600, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+
+            playNote(freq, time, dur) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.05, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + dur);
+            }
+
+            midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+            scheduler() {
+                const tempo = 120;
+                const lookahead = 25.0;
+                const scheduleAheadTime = 0.1;
+                const secondsPerBeat = 60.0 / tempo;
+
+                while (this.nextNoteTime < this.ctx.currentTime + scheduleAheadTime) {
+                    const bassNote = this.bassLine[Math.floor(this.beatCount / 4) % this.bassLine.length];
+                    this.playNote(this.midiToFreq(bassNote), this.nextNoteTime, 0.4);
+                    if (this.beatCount % 2 === 0) {
+                        const arpNote = this.arp[(this.beatCount / 2) % this.arp.length];
+                        this.playNote(this.midiToFreq(arpNote + 12), this.nextNoteTime, 0.1);
+                    }
+                    if (this.beatCount % 4 === 0) {
+                        const osc = this.ctx.createOscillator();
+                        const g = this.ctx.createGain();
+                        osc.frequency.setValueAtTime(150, this.nextNoteTime);
+                        osc.frequency.exponentialRampToValueAtTime(0.01, this.nextNoteTime + 0.1);
+                        g.gain.setValueAtTime(0.2, this.nextNoteTime);
+                        g.gain.exponentialRampToValueAtTime(0.001, this.nextNoteTime + 0.1);
+                        osc.connect(g);
+                        g.connect(this.masterGain);
+                        osc.start(this.nextNoteTime);
+                        osc.stop(this.nextNoteTime + 0.1);
+                    }
+                    this.nextNoteTime += secondsPerBeat / 2;
+                    this.beatCount++;
+                }
+                setTimeout(() => this.scheduler(), lookahead);
+            }
+        }
+
+        /**
+         * PARTICLE SYSTEM
+         */
+        class ParticleSystem {
+            constructor() {
+                this.particles = [];
+            }
+
+            emit(x, y, color, speed, angle, life, size) {
+                this.particles.push({
+                    x, y, color,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life, maxLife: life, size
+                });
+            }
+
+            update() {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    let p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life--;
+                    p.size *= 0.95;
+                    if (p.life <= 0) this.particles.splice(i, 1);
+                }
+            }
+
+            draw(ctx) {
+                // Drawing happens in main render loop to inherit camera transform
+                for (let p of this.particles) {
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.life / p.maxLife;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        /**
+         * GAME LOGIC
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const audio = new AudioEngine();
+        const particles = new ParticleSystem();
+
+        // Game State
+        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, Space: false };
+        const touch = { throttle: 0, brake: 0, steer: 0 };
+
+        let gameState = 'START';
+        let startTime = 0;
+        let lastTime = 0;
+        let laps = 0;
+        const totalLaps = 3;
+        let currentCheckpoints = [];
+        let nextCheckpointIndex = 0;
+        let lastLapTime = 0;
+        let bestLapTime = Infinity;
+
+        // Track Design
+        const trackWidth = 200;
+        const trackPoints = [];
+        let boostPads = [];
+        let ramps = [];
+        let trackBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0, width: 0, height: 0, centerX: 0, centerY: 0 };
+
+        function generateTrack() {
+            const points = [
+                { x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 1500, y: 500 }, { x: 1500, y: 1500 },
+                { x: 500, y: 2000 }, { x: -500, y: 2000 }, { x: -1500, y: 1500 },
+                { x: -1500, y: 500 }, { x: -1000, y: 0 },
+                { x: -500, y: -500 }, { x: 0, y: -1500 }, { x: 1000, y: -2000 },
+                { x: 2000, y: -1500 }, { x: 2000, y: -500 }, { x: 1000, y: 0 }, { x: 0, y: 0 }
+            ];
+
+            trackPoints.length = 0;
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+            for (let i = 0; i < points.length - 1; i++) {
+                const p1 = points[i];
+                const p2 = points[i + 1];
+                const steps = 20;
+                for (let j = 0; j < steps; j++) {
+                    const t = j / steps;
+                    const px = p1.x + (p2.x - p1.x) * t;
+                    const py = p1.y + (p2.y - p1.y) * t;
+
+                    trackPoints.push({
+                        x: px,
+                        y: py,
+                        angle: Math.atan2(p2.y - p1.y, p2.x - p1.x)
+                    });
+
+                    // Bounds Calc
+                    if (px < minX) minX = px;
+                    if (px > maxX) maxX = px;
+                    if (py < minY) minY = py;
+                    if (py > maxY) maxY = py;
+                }
+            }
+
+            // Update Bounds
+            const pad = trackWidth + 200; // Add padding so track isn't touching edge
+            trackBounds = {
+                minX: minX - pad,
+                maxX: maxX + pad,
+                minY: minY - pad,
+                maxY: maxY + pad,
+                width: (maxX - minX) + pad * 2,
+                height: (maxY - minY) + pad * 2,
+                centerX: (minX + maxX) / 2,
+                centerY: (minY + maxY) / 2
+            };
+
+            currentCheckpoints = [
+                trackPoints[50], trackPoints[100], trackPoints[150], trackPoints[200], trackPoints[trackPoints.length - 10]
+            ];
+
+            boostPads = [trackPoints[20], trackPoints[120], trackPoints[250]];
+            ramps = [trackPoints[80], trackPoints[180]];
+
+            // Call resize to fit track immediately
+            updateCameraFit();
+        }
+
+        const car = {
+            x: 0, y: 0, z: 0, angle: 0, speed: 0,
+            maxSpeed: 28, boostMaxSpeed: 45, accel: 0.3, friction: 0.97, turnSpeed: 0.08,
+            drift: 0, boost: 0, boosting: false, color: '#ff2222', inAir: false
+        };
+
+        // Static camera object (no longer follows car directly, but fits track)
+        const camera = { x: 0, y: 0, zoom: 0.1 };
+
+        // Inputs
+        window.addEventListener('keydown', e => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = true;
+            if (e.code === 'Space') keys.Space = true;
+        });
+        window.addEventListener('keyup', e => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = false;
+            if (e.code === 'Space') keys.Space = false;
+        });
+
+        const btnGas = document.getElementById('btnGas');
+        const btnBrake = document.getElementById('btnBrake');
+        const btnLeft = document.getElementById('btnLeft');
+        const btnRight = document.getElementById('btnRight');
+
+        const addTouch = (el, startFn, endFn) => {
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); startFn(); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); endFn(); });
+        };
+
+        addTouch(btnGas, () => touch.throttle = 1, () => touch.throttle = 0);
+        addTouch(btnBrake, () => touch.brake = 1, () => touch.brake = 0);
+        addTouch(btnLeft, () => touch.steer = -1, () => touch.steer = 0);
+        addTouch(btnRight, () => touch.steer = 1, () => touch.steer = 0);
+
+        function updateCameraFit() {
+            if (trackBounds.width === 0) return;
+
+            const scaleX = canvas.width / trackBounds.width;
+            const scaleY = canvas.height / trackBounds.height;
+            // Fit to the smaller dimension (contain)
+            camera.zoom = Math.min(scaleX, scaleY);
+            camera.x = trackBounds.centerX;
+            camera.y = trackBounds.centerY;
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if ('ontouchstart' in window) {
+                document.getElementById('mobileControls').style.display = 'flex';
+            }
+            updateCameraFit();
+        }
+        window.addEventListener('resize', resize);
+
+        function checkTrackCollision(cx, cy) {
+            if (car.inAir) return true;
+            let closestDist = Infinity;
+            for (let p of trackPoints) {
+                const dx = cx - p.x;
+                const dy = cy - p.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < closestDist) closestDist = dist;
+            }
+            return closestDist < trackWidth / 2;
+        }
+
+        function updatePhysics() {
+            if (gameState !== 'PLAY') return;
+
+            const throttle = keys.ArrowUp || touch.throttle;
+            const brake = keys.ArrowDown || touch.brake;
+            const left = keys.ArrowLeft || touch.steer === -1;
+            const right = keys.ArrowRight || touch.steer === 1;
+
+            // Check Boost Pads
+            for (let pad of boostPads) {
+                const dx = car.x - pad.x;
+                const dy = car.y - pad.y;
+                if (Math.sqrt(dx * dx + dy * dy) < 60) { // Bigger hit area for zoomed out view
+                    car.speed = Math.min(car.speed + 5, car.boostMaxSpeed + 5);
+                    car.boost = Math.min(car.boost + 10, 100);
+                    particles.emit(car.x, car.y, '#00ff00', 12, car.angle + Math.PI, 30, 20); // Bigger particles
+                    audio.playBoost();
+                }
+            }
+
+            // Check Ramps
+            for (let ramp of ramps) {
+                const dx = car.x - ramp.x;
+                const dy = car.y - ramp.y;
+                if (Math.sqrt(dx * dx + dy * dy) < 80 && car.speed > 15 && !car.inAir) {
+                    car.inAir = true;
+                    car.z = 0;
+                    car.vz = 8;
+                    audio.playJump();
+                    const notif = document.getElementById('notification');
+                    notif.innerText = "AIR TIME!";
+                    notif.style.color = '#ffff00';
+                    notif.style.opacity = '1';
+                    notif.style.transform = 'scale(1.2)';
+                    setTimeout(() => notif.style.opacity = '0', 1000);
+                }
+            }
+
+            if (car.inAir) {
+                car.z += car.vz;
+                car.vz -= 0.5;
+                if (car.z <= 0) {
+                    car.z = 0;
+                    car.inAir = false;
+                    particles.emit(car.x, car.y, '#ffffff', 5, 0, 10, 20);
+                    particles.emit(car.x, car.y, '#ffffff', 5, Math.PI, 10, 20);
+                }
+            }
+
+            if (car.boost > 0 && throttle && car.boosting) {
+                car.speed += 0.8;
+                car.boost -= 0.5;
+                particles.emit(car.x, car.y, '#00ffff', 12, car.angle + Math.PI, 15, 10);
+                if (car.boost <= 0) car.boosting = false;
+            } else {
+                car.boosting = false;
+            }
+
+            if (car.boost >= 100 && keys.Space) {
+                car.boosting = true;
+                audio.playBoost();
+            }
+
+            if (throttle) {
+                car.speed += car.accel;
+            } else if (brake) {
+                car.speed -= car.accel;
+            }
+
+            car.speed *= car.friction;
+
+            let turnMult = 1;
+            let isDrifting = false;
+
+            if ((left || right) && Math.abs(car.speed) > 5 && !car.inAir) {
+                if (keys.Space || Math.abs(car.speed) > 20) {
+                    isDrifting = true;
+                    turnMult = 1.6;
+                    car.speed *= 0.985;
+                    car.drift += 0.05;
+
+                    const offsetAngle = left ? 1.5 : -1.5;
+                    particles.emit(car.x, car.y, isDrifting ? '#ff00ff' : '#cccccc', 5, car.angle + offsetAngle, 30, 8);
+
+                    if (car.boost < 100) car.boost += 0.3;
+                }
+            }
+
+            if (!isDrifting) car.drift = Math.max(0, car.drift - 0.1);
+            else if (Math.random() > 0.8) audio.playScreech();
+
+            if (Math.abs(car.speed) > 0.1) {
+                if (left) car.angle -= car.turnSpeed * turnMult * Math.sign(car.speed);
+                if (right) car.angle += car.turnSpeed * turnMult * Math.sign(car.speed);
+            }
+
+            const currentMax = car.boosting ? car.boostMaxSpeed : car.maxSpeed;
+            if (car.speed > currentMax) car.speed = currentMax;
+            if (car.speed < -10) car.speed = -10;
+
+            car.x += Math.cos(car.angle) * car.speed;
+            car.y += Math.sin(car.angle) * car.speed;
+
+            if (!checkTrackCollision(car.x, car.y)) {
+                car.speed *= 0.85;
+                if (Math.abs(car.speed) > 2) {
+                    particles.emit(car.x, car.y, '#8B4513', 4, Math.random() * 6, 20, 10);
+                }
+            }
+
+            audio.updateEngine(Math.abs(car.speed) / car.maxSpeed);
+
+            const cp = currentCheckpoints[nextCheckpointIndex];
+            if ((car.x - cp.x) ** 2 + (car.y - cp.y) ** 2 < trackWidth ** 2) {
+                nextCheckpointIndex++;
+                if (nextCheckpointIndex >= currentCheckpoints.length) {
+                    completeLap();
+                }
+            }
+        }
+
+        function completeLap() {
+            laps++;
+            nextCheckpointIndex = 0;
+
+            const now = Date.now();
+            const lapTime = now - lastLapTime;
+            lastLapTime = now;
+
+            if (lapTime < bestLapTime && laps > 1) {
+                bestLapTime = lapTime;
+            }
+
+            document.getElementById('lapDisplay').innerText = `${laps}/${totalLaps}`;
+
+            const notif = document.getElementById('notification');
+            notif.innerText = `VÒNG ${laps - 1} HOÀN TẤT!`;
+            notif.style.color = '#ffaa00';
+            notif.style.opacity = '1';
+            notif.style.transform = 'scale(1)';
+            setTimeout(() => {
+                notif.style.opacity = '0';
+                notif.style.transform = 'scale(1.5)';
+            }, 2000);
+
+            if (laps > totalLaps) {
+                finishGame();
+            }
+        }
+
+        function finishGame() {
+            gameState = 'OVER';
+            document.getElementById('gameOverScreen').style.display = 'flex';
+            document.getElementById('hud').style.display = 'none';
+            const totalTime = Date.now() - startTime;
+            document.getElementById('finalTime').innerText = formatTime(totalTime);
+            document.getElementById('bestLap').innerText = bestLapTime === Infinity ? "--:--" : formatTime(bestLapTime);
+        }
+
+        function formatTime(ms) {
+            const min = Math.floor(ms / 60000);
+            const sec = Math.floor((ms % 60000) / 1000);
+            const hund = Math.floor((ms % 1000) / 10);
+            return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}.${hund.toString().padStart(2, '0')}`;
+        }
+
+        function drawTrack(ctx) {
+            // Grid
+            const gridSize = 1000; // Larger grid for zoomed out view
+            ctx.strokeStyle = '#2a1a4a';
+            ctx.lineWidth = 20; // Thicker lines
+            ctx.beginPath();
+
+            // Draw a huge grid around center
+            for (let x = -5000; x < 5000; x += gridSize) {
+                ctx.moveTo(x, -5000);
+                ctx.lineTo(x, 5000);
+            }
+            for (let y = -5000; y < 5000; y += gridSize) {
+                ctx.moveTo(-5000, y);
+                ctx.lineTo(5000, y);
+            }
+            ctx.stroke();
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Glow
+            ctx.shadowBlur = 60;
+            ctx.shadowColor = '#00ffff';
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.3)';
+            ctx.lineWidth = trackWidth + 60;
+            ctx.beginPath();
+            ctx.moveTo(trackPoints[0].x, trackPoints[0].y);
+            for (let i = 1; i < trackPoints.length; i++) {
+                ctx.lineTo(trackPoints[i].x, trackPoints[i].y);
+            }
+            ctx.lineTo(trackPoints[0].x, trackPoints[0].y);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Orange Track
+            ctx.strokeStyle = '#ff6600';
+            ctx.lineWidth = trackWidth;
+            ctx.stroke();
+
+            // Inner details
+            ctx.strokeStyle = '#ffaa00';
+            ctx.lineWidth = 15;
+            ctx.setLineDash([0]);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 8;
+            ctx.setLineDash([50, 50]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw Boost Pads
+            ctx.fillStyle = '#00ff00';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#00ff00';
+            for (let pad of boostPads) {
+                ctx.save();
+                ctx.translate(pad.x, pad.y);
+                ctx.rotate(pad.angle);
+                // Draw Chevron (Scaled up for visibility)
+                ctx.beginPath();
+                ctx.moveTo(-40, -40);
+                ctx.lineTo(40, 0);
+                ctx.lineTo(-40, 40);
+                ctx.lineTo(-20, 0);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.shadowBlur = 0;
+
+            // Draw Ramps
+            ctx.fillStyle = '#ffff00';
+            for (let ramp of ramps) {
+                ctx.save();
+                ctx.translate(ramp.x, ramp.y);
+                ctx.rotate(ramp.angle);
+                ctx.fillRect(-10, -trackWidth / 2, 60, trackWidth);
+                ctx.fillStyle = '#000';
+                for (let i = 0; i < 4; i++) {
+                    ctx.fillRect(i * 15 - 10, -trackWidth / 2, 5, trackWidth);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawCar(ctx) {
+            ctx.save();
+
+            // Extra visual scaling because of zoomed out view
+            // The physics world is huge, so car is normally tiny.
+            // We scale it up 2.5x solely for visuals
+            const visualScale = 2.5;
+
+            // Jump Scaling Effect
+            const jumpScale = 1 + (car.z / 100);
+            const shadowOffset = car.z * 0.5;
+
+            ctx.translate(car.x, car.y);
+
+            // Shadow
+            ctx.save();
+            ctx.translate(shadowOffset, shadowOffset);
+            ctx.rotate(car.angle);
+            ctx.scale(visualScale, visualScale);
+            ctx.fillStyle = `rgba(0,0,0,${0.6 - car.z / 200})`;
+            ctx.beginPath();
+            ctx.roundRect(-14, -9, 28, 18, 5);
+            ctx.fill();
+            ctx.restore();
+
+            // The Car
+            ctx.scale(visualScale * jumpScale, visualScale * jumpScale);
+            ctx.rotate(car.angle);
+
+            // --- HOT WHEELS STYLE DESIGN ---
+
+            // 1. Flames/Exhaust
+            if (car.boosting || keys.ArrowUp) {
+                const fireLen = car.boosting ? 35 : 15 + Math.random() * 5;
+                const fireColor = car.boosting ? '#00ffff' : '#ffaa00';
+                ctx.fillStyle = fireColor;
+                ctx.beginPath();
+                ctx.moveTo(-14, -5); ctx.lineTo(-14 - fireLen, -6); ctx.lineTo(-14, -3);
+                ctx.moveTo(-14, 5); ctx.lineTo(-14 - fireLen, 6); ctx.lineTo(-14, 3);
+                ctx.fill();
+            }
+
+            // 2. Tires
+            ctx.fillStyle = '#111';
+            ctx.fillRect(-14, -11, 10, 5);
+            ctx.fillRect(-14, 6, 10, 5);
+            ctx.fillRect(6, -9, 6, 3);
+            ctx.fillRect(6, 6, 6, 3);
+
+            // 3. Rims
+            ctx.fillStyle = '#ccc';
+            ctx.fillRect(-12, -11, 4, 1); ctx.fillRect(-12, 10, 4, 1);
+
+            // 4. Body
+            const bodyGrad = ctx.createLinearGradient(-15, 0, 15, 0);
+            bodyGrad.addColorStop(0, '#880000');
+            bodyGrad.addColorStop(0.4, '#ff0000');
+            bodyGrad.addColorStop(0.8, '#ff5500');
+            bodyGrad.addColorStop(1, '#ffaa00');
+
+            ctx.fillStyle = bodyGrad;
+            ctx.shadowColor = '#ff0000';
+            ctx.shadowBlur = car.boosting ? 15 : 0;
+
+            ctx.beginPath();
+            ctx.moveTo(16, 0);
+            ctx.lineTo(12, 7);
+            ctx.lineTo(-10, 8);
+            ctx.lineTo(-15, 6);
+            ctx.lineTo(-15, -6);
+            ctx.lineTo(-10, -8);
+            ctx.lineTo(12, -7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // 5. Hood
+            ctx.fillStyle = '#ddd';
+            ctx.fillRect(2, -3, 6, 6);
+            ctx.fillStyle = '#555';
+            ctx.beginPath();
+            ctx.arc(4, -1, 1, 0, Math.PI * 2);
+            ctx.arc(4, 1, 1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 6. Cockpit
+            ctx.fillStyle = '#001133';
+            ctx.beginPath();
+            ctx.moveTo(-2, -5);
+            ctx.lineTo(5, -4);
+            ctx.lineTo(5, 4);
+            ctx.lineTo(-2, 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.beginPath();
+            ctx.moveTo(0, -3); ctx.lineTo(3, -2); ctx.lineTo(1, 0);
+            ctx.fill();
+
+            // 7. Spoiler
+            ctx.fillStyle = '#330000';
+            ctx.fillRect(-18, -8, 4, 16);
+
+            // 8. Stripes
+            ctx.fillStyle = 'rgba(255,255,255,0.8)';
+            ctx.fillRect(-12, -1, 24, 2);
+
+            // 9. Brake Lights
+            if (keys.ArrowDown || touch.brake) {
+                ctx.fillStyle = '#ff0000';
+                ctx.shadowColor = '#ff0000';
+                ctx.shadowBlur = 15;
+                ctx.fillRect(-16, -6, 2, 4);
+                ctx.fillRect(-16, 2, 2, 4);
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.restore();
+        }
+
+        function updateHUD() {
+            if (gameState !== 'PLAY') return;
+
+            const speedMPH = Math.floor(Math.abs(car.speed) * 10);
+            document.getElementById('speedDisplay').innerText = speedMPH;
+            document.getElementById('boostBar').style.width = `${car.boost}%`;
+            const elapsed = Date.now() - startTime;
+            document.getElementById('timeDisplay').innerText = formatTime(elapsed);
+        }
+
+        function render() {
+            ctx.fillStyle = '#050510';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+
+            // Apply Global Camera (Centered on Track)
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.scale(camera.zoom, camera.zoom);
+            ctx.translate(-camera.x, -camera.y);
+
+            drawTrack(ctx);
+
+            // Particles need to be drawn in this transformed context
+            particles.update();
+            particles.draw(ctx);
+
+            drawCar(ctx);
+
+            ctx.restore();
+        }
+
+        function loop() {
+            updatePhysics();
+            updateHUD();
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        window.game = {
+            init: () => {
+                document.getElementById('startScreen').style.display = 'none';
+                document.getElementById('hud').style.display = 'block';
+                gameState = 'PLAY';
+
+                generateTrack();
+                car.x = trackPoints[0].x;
+                car.y = trackPoints[0].y;
+                resize(); // Force camera fit calc
+
+                startTime = Date.now();
+                lastLapTime = startTime;
+
+                audio.init();
+                loop();
+            }
+        };
+
+    </script>
+</body>
+
+</html>
